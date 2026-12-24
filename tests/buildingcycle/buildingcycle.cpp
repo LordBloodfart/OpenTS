@@ -8,6 +8,7 @@
  ******************************************************************************/
 
 #include "buildingcycle.h"
+#include "refinerystacks.h"
 #include "ftimer.h"
 #include "timer.h"
 
@@ -96,4 +97,60 @@ TEST_CASE("Damage and late turbine placement use elapsed time since plant placem
 	CHECK(Building_Cycle_Frame(28, 4, 8, 10, 14, 0) == 13);
 	CHECK(Building_Cycle_Frame(28, 0, 8, 10, 14, 2) == 2);
 	CHECK(Building_Cycle_Frame(28, 4, 8, 10, 10, 3) == 3);
+}
+
+
+TEST_CASE("Refinery stack timing follows unloading across multiple flare loops")
+{
+	RefineryStacks stacks(17, 0);
+	CHECK_FALSE(stacks.Docked);
+	CHECK_FALSE(stacks.Emits(0));
+	int first = stacks.NextFlare;
+	CHECK(first >= 10);
+	CHECK(first <= 300);
+	for (int tick = first; tick < first + 180; ++tick) {
+		stacks.Update(tick, true, 60);
+		CHECK(stacks.Docked);
+		CHECK(stacks.DockStart == first);
+		CHECK(stacks.Emits(tick) == ((tick - first) % 6 == 0));
+		if (tick == first + 60) CHECK(stacks.NextFlare >= tick + 10);
+	}
+	stacks.Update(first + 180, false, 60);
+	CHECK_FALSE(stacks.Docked);
+	CHECK_FALSE(stacks.Emits(first + 180));
+	CHECK(stacks.Emits(first + 174));
+	stacks.Update(first + 240, true, 60);
+	CHECK(stacks.DockStart == first + 240);
+	CHECK(stacks.Emits(first + 240));
+}
+
+
+TEST_CASE("A main flare completes even if unloading ends or resumes mid-cycle")
+{
+	RefineryStacks stacks(3, 0);
+	for (int tick = 0; tick < 180; ++tick) {
+		bool unloading = tick < 65 || (tick >= 90 && tick < 122);
+		stacks.Update(tick, unloading, 60);
+		CHECK(stacks.FlameAge == tick % 60);
+		CHECK(stacks.Docked == unloading);
+		if (!unloading) CHECK_FALSE(stacks.Emits(tick));
+	}
+	stacks.Update(180, false, 60);
+	CHECK(stacks.FlameAge == -1);
+	stacks.Update(181, true, 60);
+	CHECK(stacks.FlameAge == 0);
+}
+
+
+TEST_CASE("A new docking preserves smoke until each puff finishes")
+{
+	RefineryStacks stacks(4, 0);
+	for (int tick = 0; tick <= 60; ++tick) {
+		stacks.Update(tick, tick < 7 || tick == 10, 60);
+		for (int birth : {0, 6, 10}) {
+			CHECK(stacks.Emits(birth) == (tick >= birth && tick - birth < RefineryStacks::PuffLifetime));
+		}
+		CHECK_FALSE(stacks.Emits(12));
+	}
+	CHECK(stacks.Puffs.none());
 }

@@ -15,6 +15,8 @@
 
 This unofficial fork synchronizes repeating building lights by player and building type. The first placement sets the timing. Damage, repairs and GDI turbine upgrades preserve it. Allied players keep independent cycles. See [building animations](manual/content/systems/building-animations.md#synchronized-building-lights) for the scope and exceptions.
 
+Nod radar dishes keep their original timing. The refinery has two lower stacks that flare independently. The main stack burns and releases smoke while a harvester unloads.
+
 Build this branch using the [Windows build instructions](docs/BUILDING.md). The upstream downloads below contain the original engine. The [Light Sync branch for 0.2.0](https://github.com/LordBloodfart/OpenTS/tree/feature/building-light-sync) contains the version tested in game.
 
 ## Upstream project

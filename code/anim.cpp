@@ -65,6 +65,7 @@
 #include "animtype.h"
 #include "bench.h"
 #include "buildingcycle.h"
+#include "ptype.h"
 #include "ccrand.h"
 #include "cell.h"
 #include "combat.h"
@@ -439,7 +440,7 @@ Coord AnimClass::Center_Coord(void) const
  *=============================================================================================*/
 bool AnimClass::Render(Rect & rect, bool forced, bool extras_only) const
 {
-	if (Stage.Delay) return(false);
+	if (Stage.Delay && !Stacks) return(false);
 	return(BASECLASS::Render(rect, forced, extras_only));
 }
 
@@ -474,7 +475,71 @@ void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 	context.IsBouncing = IsBouncing;
 	context.IsAttachedToCell = IsAttachedToCell;
 	context.IsFalling = IsFalling;
-	Draw.Draw(context, point, cliprect);
+	if (!Stacks) {
+		Draw.Draw(context, point, cliprect);
+		return;
+	}
+	if (Draw.IsInvisible || Draw.IsFogged || Class->DetailLevel > Options.DetailLevel || Draw.TranslucencyLevel >= 15) return;
+
+	// Keep the base of each flame in front of the stack rim without moving its artwork.
+	AnimDrawClass flame = Draw;
+	flame.ZAdjust = -12;
+	if (!Stage.Delay) flame.Draw(context, point + Point2D(23, 23), cliprect);
+	int rate = Stage.Playback.Fetch_Rate();
+	int length = Class->Sequence().LoopEnd - Class->LoopStart;
+	if (rate <= 0 || length <= 0) return;
+	int elapsed = Frame - Stacks->NextFlare;
+	if (elapsed >= 0 && elapsed / rate < length) {
+		context.Stage = Class->LoopStart + elapsed / rate;
+		flame.Draw(context, point + Point2D(14, 31), cliprect);
+	}
+
+	// Reconstruct each live puff from its emission tick, including the tail after undocking.
+	if (Stacks->SmokeType >= 0 && Options.DetailLevel && Stacks->Puffs.any()) {
+		auto smoke = static_cast<ShapeSet const *>(ParticleTypes[Stacks->SmokeType]->Get_Image_Data());
+		if (smoke && smoke->Get_Count() > 0) {
+			int depth = flame.ZAdjust - TacticalMap->Z_Lepton_To_Pixel(context.Height) - 2;
+			for (int age = RefineryStacks::PuffLifetime - 1; age >= 0; --age) {
+				int tick = Stacks->LastUpdate - age;
+				if (!Stacks->Emits(tick)) continue;
+				int drift = age * (2 + tick % 5) / 16;
+				Point2D pixel = point + Point2D(-19 + drift, -43 - age);
+				auto blend = age < 14 ? SHAPE_TRANSLUCENT25 : age < 30 ? SHAPE_TRANSLUCENT50 : SHAPE_TRANSLUCENT75;
+				auto flags = ShapeFlags_Type(SHAPE_CENTER | SHAPE_WIN_REL | SHAPE_ALPHA | SHAPE_ZGRAD | blend);
+				int index = age * smoke->Get_Count() / RefineryStacks::PuffLifetime;
+				Draw_Shape(*LogicalSurface, *AnimDrawer, smoke, index, pixel, cliprect, flags, 0, depth, ZGRAD_90DEG);
+			}
+		}
+	}
+	if (Stacks->FlameAge >= 0 && Stacks->FlameAge / rate < length) {
+		context.Stage = Class->LoopStart + Stacks->FlameAge / rate;
+		flame.Draw(context, point, cliprect);
+	}
+}
+
+
+void AnimClass::Update_Stacks(bool unloading)
+{
+	if (unloading && Stacks->SmokeType == -1) {
+		Stacks->SmokeType = -2;
+		for (int i = 0; i < ParticleTypes.Count(); ++i) {
+			if (!stricmp(ParticleTypes[i]->Name(), "SmallGreySmoke")) {
+				Stacks->SmokeType = i;
+				break;
+			}
+		}
+	}
+	Stacks->Update(Frame, unloading, Stage.Playback.Fetch_Rate() * (Class->Sequence().LoopEnd - Class->LoopStart));
+}
+
+
+Rect AnimClass::Get_Render_Rect(void)
+{
+	Rect bounds = BASECLASS::Get_Render_Rect();
+	if (!Stacks) return bounds;
+	Point2D anchor;
+	TacticalMap->Coord_To_Pixel(Render_Coord(), anchor);
+	return Union(bounds, Rect(anchor.X - 44, anchor.Y - 105, 80, 115));
 }
 
 
@@ -830,6 +895,7 @@ void AnimClass::AI(void)
 		return;
 	}
 
+	if (Stacks) Mark(MARK_CHANGE);
 	if (Stage.Delay != 0) {
 		if (Stage.Wait()) {
 			Start();

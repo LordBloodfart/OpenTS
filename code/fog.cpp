@@ -193,6 +193,8 @@ FoggedObjectClass::FoggedObjectClass(BuildingClass * object, bool fade) :
 	for (int i = 0; i < BANIM_COUNT; i++) {
 		if (object->Anims[i] != NULL) {
 			object->Anims[i]->Draw.IsFogged = true;
+			// A snapshot at the unshifted origin would leave a false flame on the main stack.
+			if (object->Anims[i]->Stacks) continue;
 			AnimTypeClass *atype = object->Anims[i]->Class;
 			BoundingRect = Union(BoundingRect, object->Anims[i]->Get_Visual_Rect());
 			Records.Add(DrawRecord(atype, object->Anims[i]->Display_Frame(), 0, object->Anims[i]->Draw.ZAdjust));

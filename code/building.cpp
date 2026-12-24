@@ -1651,6 +1651,14 @@ void BuildingClass::AI(void)
 	*/
 	Animation_AI();
 
+	if (Class->IsRefinery && Anims[BANIM_ACTIVE_TWO] && Anims[BANIM_ACTIVE_TWO]->Stacks) {
+		auto contact = Contact_With_Whom();
+		auto unit = contact && contact->RTTI == RTTI_UNIT ? static_cast<UnitClass *>(contact) : nullptr;
+		// Radio contact starts on approach. Dumping lasts through the closing animation.
+		Anims[BANIM_ACTIVE_TWO]->Update_Stacks(unit && unit->IsActive && !unit->IsInLimbo &&
+			unit->Contact_With_Whom() == this && unit->Class->IsToHarvest && unit->IsDumping);
+	}
+
 	/*
 	**	If now is a good time to act on a new mission, then do so. This process occurs
 	**	here because some outside event may have requested a mission change for the building.
@@ -8030,7 +8038,15 @@ void BuildingClass::Join_Animation_Cycle(bool loading)
 
 void BuildingClass::Bind_Animation_Cycle(BAnimType slot)
 {
-	if (slot < BANIM_UPGRADE_ONE || slot > BANIM_ACTIVE_FOUR) {
+	if (slot < BANIM_UPGRADE_ONE || slot > BANIM_ACTIVE_FOUR || !stricmp(Class->Name(), "NARADR")) {
+		return;
+	}
+	auto anim = Anims[slot];
+	if (slot == BANIM_ACTIVE_TWO && Class->IsRefinery && !stricmp(Class->Name(), "PROC") &&
+		!stricmp(anim->Class->Name(), "NAREFN_B")) {
+		if (!anim->Stacks) {
+			anim->Stacks = std::make_unique<RefineryStacks>(Fetch_ID(), Frame);
+		}
 		return;
 	}
 	AnimType normal = AnimTypeClass::From_Name(Class->AnimData[slot].Anim);

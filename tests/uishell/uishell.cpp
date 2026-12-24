@@ -4768,6 +4768,14 @@ void Test_Font_Shadow(Rml::Context & context)
 		engine.GenerateString(context.GetRenderManager(), face, effects, "M", Rml::Vector2f(10.0f, 40.0f), white, 1.0f, shaping, meshes);
 		REQUIRE_MESSAGE(meshes.size() == 2, "a second line adds to the same two layers");
 		CHECK_MESSAGE(meshes[0].mesh.vertices.size() == meshes[1].mesh.vertices.size(), "a second line adds to the same two layers");
+
+		int version = engine.GetVersion(face);
+		engine.Set_Magnification(1);
+		CHECK(engine.GetVersion(face) == version);
+		engine.Set_Magnification(2);
+		CHECK(engine.GetVersion(face) != version);
+		engine.Set_Magnification(1);
+		CHECK(engine.GetVersion(face) != version);
 	}
 
 	context.UnloadDocument(document);

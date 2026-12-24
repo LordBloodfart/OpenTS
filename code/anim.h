@@ -33,6 +33,8 @@
 #pragma once
 
 #include "animstage.h"
+#include "refinerystacks.h"
+#include <memory>
 #include "animtype.h"
 #include "bounce.h"
 #include "coord.h"
@@ -202,6 +204,9 @@ class AnimClass : public ObjectClass
 
 		virtual BounceResultType Bounce_AI(void);
 		int Display_Frame(void) const;
+		Rect Get_Render_Rect(void) override;
+		std::unique_ptr<RefineryStacks> Stacks;
+		void Update_Stacks(bool unloading);
 		void Set_Building_Cycle(int origin, AnimTypeClass const & normal);
 		virtual int Stage_Count(void) const;
 

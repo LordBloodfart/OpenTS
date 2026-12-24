@@ -110,6 +110,7 @@ class UIFontEngineClass : public Rml::FontEngineInterface
 
 		Rml::FontEngineInterface * Fallback;
 		int Magnification = 1;
+		int AtlasVersion = 0;
 		float Reference = 1.0f;
 		bool UseStrikes = true;
 		std::vector<std::unique_ptr<SheetFamily>> Families;

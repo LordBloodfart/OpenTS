@@ -740,7 +740,12 @@ UISheetFaceClass * UIFontEngineClass::Find_Face(Rml::FontFaceHandle handle) cons
 
 void UIFontEngineClass::Set_Magnification(int factor)
 {
-	Magnification = factor < 1 ? 1 : factor;
+	factor = factor < 1 ? 1 : factor;
+	if (Magnification == factor) return;
+
+	// Cached text meshes reference the atlas callbacks released when magnification changes.
+	++AtlasVersion;
+	Magnification = factor;
 	for (std::unique_ptr<UISheetFaceClass> const & face : Faces) {
 		face->Set_Magnification(Magnification);
 	}
@@ -1089,7 +1094,7 @@ int UIFontEngineClass::Generate_Fnt(UIFntFaceClass & face, Rml::RenderManager & 
 int UIFontEngineClass::GetVersion(Rml::FontFaceHandle handle)
 {
 	if (Find_Face(handle) != nullptr || Find_Raster_Face(handle) != nullptr || Find_Fnt_Face(handle) != nullptr) {
-		return(0);
+		return(AtlasVersion);
 	}
 	return(Fallback != nullptr ? Fallback->GetVersion(handle) : 0);
 }

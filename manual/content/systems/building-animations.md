@@ -131,7 +131,11 @@ Selling or losing the first structure leaves the others in step. Once the house 
 
 The four active slots and three upgrade slots use that placement time. Each slot follows its healthy animation's rate and loop length. Damage and repairs switch artwork at the same point in the cycle. A GDI power turbine added later joins the other turbines immediately. After a power cut, a frozen or recreated light rejoins the current cycle when power returns. Loading a save during a power cut can change the frozen frame.
 
-This applies to forward loops that repeat indefinitely at a fixed rate with no random pauses. The healthy and displayed animations must both qualify. All artwork in the slot follows the cycle, including moving parts drawn together with the lights. Production, special and turret slots keep their usual timing.
+This applies to forward loops that repeat indefinitely at a fixed rate with no random pauses. The healthy and displayed animations must both qualify. All artwork in the slot follows the cycle, including moving parts drawn together with the lights. Production, special and turret slots keep their usual timing. Nod radar (`NARADR`) also keeps its own timing.
+
+## Refinery stacks
+
+On the standard refinery (`PROC`), the second active animation (`NAREFN_B`) plays over one lower stack. The other lower stack flares on an independent timer. When a harvester begins unloading, the tall stack loops the flame and emits grey smoke through the closing animation. Each flame plays from ignition through burnout before another can start. When unloading stops, the last flame finishes and each puff finishes drifting and fading, even if another harvester docks immediately. A harvester on approach or waiting in line leaves the tall stack idle.
 
 ## The thirteen slots
 
