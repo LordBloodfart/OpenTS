@@ -1034,6 +1034,11 @@ void Post_Load_Game(void)
 	IonStormClass::Apply_Secondary_Effect(false);
 
 	AnimClass::Post_Load_Game();
+	for (int i = 0; i < Buildings.Count(); ++i) {
+		if (Buildings[i]->IsActive && !Buildings[i]->IsInLimbo) {
+			Buildings[i]->Join_Animation_Cycle(true);
+		}
+	}
 
 	Map.Flag_To_Redraw(GS_REDRAW_ALL);
 	Main_Window_Request_Repaint();

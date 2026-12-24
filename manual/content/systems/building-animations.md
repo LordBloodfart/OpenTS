@@ -123,6 +123,16 @@ A structure animates in two independent ways. Its artwork steps through a few fr
 
 Each attached animation occupies an animation slot. A BuildingType has one set of settings per slot, and a structure runs at most one animation in each slot at a time. Events on the structure fill and empty the slots. A slot that no event fills never runs anything, whatever settings are written for it.
 
+## Synchronized building lights
+
+In the Light Sync fork, the first structure a house places starts a cycle for that BuildingType. Later structures of the same type join it. Allies keep separate cycles. Two cycles can look alike if they start together or a whole number of loops apart.
+
+Selling or losing the first structure leaves the others in step. Once the house loses the last one, the next placement starts a new cycle. A captured structure joins its new house's cycle or starts one on capture.
+
+The four active slots and three upgrade slots use that placement time. Each slot follows its healthy animation's rate and loop length. Damage and repairs switch artwork at the same point in the cycle. A GDI power turbine added later joins the other turbines immediately. After a power cut, a frozen or recreated light rejoins the current cycle when power returns. Loading a save during a power cut can change the frozen frame.
+
+This applies to forward loops that repeat indefinitely at a fixed rate with no random pauses. The healthy and displayed animations must both qualify. All artwork in the slot follows the cycle, including moving parts drawn together with the lights. Production, special and turret slots keep their usual timing.
+
 ## The thirteen slots
 
 The table lists each slot, the key that names its animation, and when the slot is filled. The key pages give the full timing for each kind of structure.

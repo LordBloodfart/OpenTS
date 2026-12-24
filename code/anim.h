@@ -113,6 +113,8 @@ class AnimClass : public ObjectClass, public StageClass
 		bool Is_Valid_Flaming_Guy_Cell(Cell const & cell);
 
 		virtual BounceResultType Bounce_AI(void);
+		int Display_Frame(void) const;
+		void Set_Building_Cycle(int origin, AnimTypeClass const & normal);
 		virtual int Stage_Count(void) const;
 
 		/*
@@ -284,6 +286,14 @@ class AnimClass : public ObjectClass, public StageClass
 		 * this is how a building holds its powered animations still while it has no power.
 		 */
 		bool IsDisabled;
+
+		// Rebuilt from the owning building after load.
+		int Cycle_Frame(void) const;
+		bool CycleNormalized = false;
+		int CycleOrigin = 0;
+		int CycleDelay = 0;
+		int CycleLength = 0;
+		int FrozenFrame = -1;
 };
 
 void Shorten_Attached_Anims(ObjectClass * obj);

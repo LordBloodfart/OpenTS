@@ -120,6 +120,7 @@
 #include "blight.h"
 #include "bsurface.h"
 #include "builtype.h"
+#include "buildingcycle.h"
 #include "bullet.h"
 #include "bullettype.h"
 #include "ccrand.h"
@@ -1933,6 +1934,7 @@ bool BuildingClass::Unlimbo(Coord const & coord, Dir256 dir)
 	**	Normal building unlimbo process.
 	*/
 	if (BASECLASS::Unlimbo(coord, dir)) {
+		Join_Animation_Cycle();
 
 		if (Class->IsCloakGenerator) {
 			House->HasCloakGenerator = true;
@@ -4463,6 +4465,7 @@ bool BuildingClass::Captured(HouseClass * newowner)
 		House->Active_Add(this);
 
 		IsRepairing = false;
+		Join_Animation_Cycle();
 		Grand_Opening(true);
 
 		// The bonus is decided by the house the building came from, not by its new owner.
@@ -7899,6 +7902,30 @@ bool BuildingClass::Remove_Upgrade(void)
 }
 
 
+void BuildingClass::Join_Animation_Cycle(bool loading)
+{
+	Join_Building_Cycle(*this, Buildings, loading);
+	for (int i = BANIM_UPGRADE_ONE; i <= BANIM_ACTIVE_FOUR; ++i) {
+		if (Anims[i]) {
+			Bind_Animation_Cycle(BAnimType(i));
+		}
+	}
+}
+
+
+void BuildingClass::Bind_Animation_Cycle(BAnimType slot)
+{
+	if (slot < BANIM_UPGRADE_ONE || slot > BANIM_ACTIVE_FOUR) {
+		return;
+	}
+	AnimType normal = AnimTypeClass::From_Name(Class->AnimData[slot].Anim);
+	if (normal != ANIM_NONE) {
+		BasicTimerClass<FrameTimerClass> const & clock = IdleTimer;
+		Anims[slot]->Set_Building_Cycle(Frame - clock.Value(), *AnimTypes[normal]);
+	}
+}
+
+
 /// <summary>
 /// Starts one of this building's attached animations.
 /// This routine is used when the building enters a state that its type provides an
@@ -7978,6 +8005,7 @@ void BuildingClass::Create_Anim(char const * name, BAnimType anim, bool damaged,
 		}
 
 		Anims[anim] = animptr;
+		Bind_Animation_Cycle(anim);
 
 		if (animptr->Class->IsShouldUseCellDrawer) {
 			animptr->AlternativeDrawer = ColorSchemes[House->Scheme]->Converter;

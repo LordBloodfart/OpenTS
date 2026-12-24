@@ -64,6 +64,7 @@
 #include "_tactica.h"
 #include "animtype.h"
 #include "bench.h"
+#include "buildingcycle.h"
 #include "ccrand.h"
 #include "cell.h"
 #include "combat.h"
@@ -504,7 +505,7 @@ void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 
 		if (shapefile != NULL) {
 			ShapeFlags_Type flags = ShapeFlags;
-			int shapenum = Class->Start + Fetch_Stage();
+			int shapenum = Display_Frame();
 
 			/*
 			**	If the translucent table hasn't been determined yet, then check to see if it
@@ -513,11 +514,11 @@ void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 			if (Class->TranslucencyDetailLevel <= Options.DetailLevel) {
 				if (Class->IsTranslucent) {
 					if (TranslucencyLevel >= 15) return;
-					if (Fetch_Stage() > Class->Stages * 0.6) {
+					if (shapenum - Class->Start > Class->Stages * 0.6) {
 						flags = ShapeFlags_Type(flags|SHAPE_TRANSLUCENT75);
-					} else if (Fetch_Stage() > Class->Stages * 0.4) {
+					} else if (shapenum - Class->Start > Class->Stages * 0.4) {
 						flags = ShapeFlags_Type(flags|SHAPE_TRANSLUCENT50);
-					} else if (Fetch_Stage() > Class->Stages * 0.2) {
+					} else if (shapenum - Class->Start > Class->Stages * 0.2) {
 						flags = ShapeFlags_Type(flags|SHAPE_TRANSLUCENT25);
 					}
 				} else if (Class->Translucency > 0) {
@@ -1304,6 +1305,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, Cell const & cell)
 /// </summary>
 void AnimClass::Disable(void)
 {
+	if (!IsDisabled && CycleDelay != 0) {
+		FrozenFrame = Display_Frame();
+	}
 	IsDisabled = true;
 }
 
@@ -1313,6 +1317,7 @@ void AnimClass::Disable(void)
 /// </summary>
 void AnimClass::Enable(void)
 {
+	FrozenFrame = -1;
 	IsDisabled = false;
 }
 
@@ -1729,6 +1734,48 @@ void AnimClass::Post_Load_Game(void)
 			anim->AlternativeDrawer = ColorSchemes[PlayerPtr->Scheme]->Converter;
 		}
 	}
+}
+
+
+void AnimClass::Set_Building_Cycle(int origin, AnimTypeClass const & normal)
+{
+	CycleDelay = 0;
+	auto repeats = [](AnimTypeClass const & type) {
+		return (type.Loops == -1 || type.Loops == UCHAR_MAX) && !type.IsReverse && !type.IsPingPong
+			&& !type.RandomRateMin && !type.RandomRateMax && !type.RandomLoopDelayMin && !type.RandomLoopDelayMax;
+	};
+	if (!repeats(normal) || !repeats(*Class) || normal.Delay <= 0) {
+		return;
+	}
+
+	CycleOrigin = origin;
+	CycleLength = normal.LoopEnd - normal.LoopStart;
+	CycleDelay = normal.Delay;
+	CycleNormalized = normal.IsNormalized;
+	if (IsDisabled && FrozenFrame < 0) {
+		FrozenFrame = Cycle_Frame();
+	}
+}
+
+
+int AnimClass::Display_Frame(void) const
+{
+	if (IsDisabled && FrozenFrame >= 0) {
+		return FrozenFrame;
+	}
+	return Cycle_Frame();
+}
+
+
+int AnimClass::Cycle_Frame(void) const
+{
+	int frame = Class->Start + Fetch_Stage();
+	if (!CycleDelay || Delay || Fetch_Step() != 1 || Loops != UCHAR_MAX) {
+		return frame;
+	}
+	int delay = CycleNormalized ? Options.Normalize_Delay(CycleDelay) : CycleDelay;
+	return Building_Cycle_Frame(unsigned(Frame) - unsigned(CycleOrigin), delay, CycleLength,
+		Class->LoopStart, Class->LoopEnd, frame);
 }
 
 

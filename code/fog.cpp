@@ -194,7 +194,7 @@ FoggedObjectClass::FoggedObjectClass(BuildingClass * object, bool fade) :
 			object->Anims[i]->IsFogged = true;
 			AnimTypeClass *atype = object->Anims[i]->Class;
 			BoundingRect = Union(BoundingRect, object->Anims[i]->Get_Visual_Rect());
-			Records.Add(DrawRecord(atype, atype->Start + object->Anims[i]->Fetch_Stage(), 0, object->Anims[i]->ZAdjust));
+			Records.Add(DrawRecord(atype, object->Anims[i]->Display_Frame(), 0, object->Anims[i]->ZAdjust));
 		}
 	}
 
