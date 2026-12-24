@@ -64,6 +64,7 @@
 #include "_tactica.h"
 #include "animtype.h"
 #include "bench.h"
+#include "buildingcycle.h"
 #include "ccrand.h"
 #include "cell.h"
 #include "combat.h"
@@ -465,7 +466,7 @@ void AnimClass::Draw_It(Point2D const & point, Rect const & cliprect) const
 {
 	AnimDrawContext context;
 	context.Class = Class;
-	context.Stage = Fetch_Stage();
+	context.Stage = Display_Frame() - Class->Start;
 	context.StageCount = Stage_Count();
 	context.RenderCoord = Render_Coord();
 	context.Height = Height;
@@ -1256,6 +1257,9 @@ void AnimClass::Do_Atom_Damage(HousesType ownerhouse, Cell const & cell)
 /// </summary>
 void AnimClass::Disable(void)
 {
+	if (!IsDisabled && CycleDelay != 0) {
+		FrozenFrame = Display_Frame();
+	}
 	IsDisabled = true;
 }
 
@@ -1265,6 +1269,7 @@ void AnimClass::Disable(void)
 /// </summary>
 void AnimClass::Enable(void)
 {
+	FrozenFrame = -1;
 	IsDisabled = false;
 }
 
@@ -1686,6 +1691,48 @@ void AnimClass::Post_Load_Game(void)
 			anim->Draw.AlternativeDrawer = ColorSchemes[PlayerPtr->Scheme]->Converter;
 		}
 	}
+}
+
+
+void AnimClass::Set_Building_Cycle(int origin, AnimTypeClass const & normal)
+{
+	CycleDelay = 0;
+	auto repeats = [](AnimTypeClass const & type) {
+		return (type.Loops == -1 || type.Loops == UCHAR_MAX) && !type.IsReverse && !type.IsPingPong
+			&& !type.RandomRateMin && !type.RandomRateMax && !type.RandomLoopDelayMin && !type.RandomLoopDelayMax;
+	};
+	if (!repeats(normal) || !repeats(*Class) || normal.Delay <= 0) {
+		return;
+	}
+
+	CycleOrigin = origin;
+	CycleLength = normal.Sequence().LoopEnd - normal.LoopStart;
+	CycleDelay = normal.Delay;
+	CycleNormalized = normal.IsNormalized;
+	if (IsDisabled && FrozenFrame < 0) {
+		FrozenFrame = Cycle_Frame();
+	}
+}
+
+
+int AnimClass::Display_Frame(void) const
+{
+	if (IsDisabled && FrozenFrame >= 0) {
+		return FrozenFrame;
+	}
+	return Cycle_Frame();
+}
+
+
+int AnimClass::Cycle_Frame(void) const
+{
+	int frame = Class->Start + Fetch_Stage();
+	if (!CycleDelay || Stage.Delay || Stage.Playback.Fetch_Step() != 1 || Stage.Loops != UCHAR_MAX) {
+		return frame;
+	}
+	int delay = CycleNormalized ? Options.Normalize_Delay(CycleDelay) : CycleDelay;
+	return Building_Cycle_Frame(unsigned(Frame) - unsigned(CycleOrigin), delay, CycleLength,
+		Class->LoopStart, Class->Sequence().LoopEnd, frame);
 }
 
 

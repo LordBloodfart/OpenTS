@@ -569,6 +569,8 @@ class BuildingClass : public TechnoClass
 
 		int Get_Firestorm_Wall_Frame(void);
 
+		void Join_Animation_Cycle(bool loading = false);
+		void Bind_Animation_Cycle(BAnimType slot);
 		void Begin_Anim(BAnimType anim, bool damaged, int delay = 0);
 		void Set_Anim_Coords(void);
 		void Create_Anim(char const * name, BAnimType anim, bool damaged, int delay);
