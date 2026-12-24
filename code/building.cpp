@@ -121,6 +121,7 @@
 #include "bsurface.h"
 #include "builtype.h"
 #include "buildingcycle.h"
+#include "laserturret.h"
 #include "bullet.h"
 #include "bullettype.h"
 #include "ccrand.h"
@@ -271,7 +272,7 @@ BuildingClass::BuildingClass(BuildingTypeClass const * type, HouseClass * house)
 	GateTimer(0),
 	LightSource(NULL),
 	LaserFenceFrame(0),
-	FirestormWallFrame(0),
+	DefenseAnimation(0),
 	LastRenderRect(RECT_NONE),
 	LastRenderCoord(COORD_NONE),
 	LastRenderOffset(Point2D(0,0)),
@@ -970,6 +971,8 @@ void BuildingClass::Draw_It(Point2D const & xdrawpoint, Rect const & xcliprect) 
 /// <param name="rect">Clipping rectangle to draw within.</param>
 void BuildingClass::Draw_Extras(Point2D & xy, Rect & rect)
 {
+	if (Laser_Uses_Buildup()) return;
+
 	Cell cell = PositionCell;
 
 	/*
@@ -1431,6 +1434,11 @@ void BuildingClass::Set_Turret_Index(int index)
  *=============================================================================================*/
 int BuildingClass::Shape_Number(void) const
 {
+	if (Laser_Uses_Buildup()) {
+		auto const & seq = Class->Anims[BSTATE_CONSTRUCTION];
+		return seq.Start + LaserTurret::Frame_Index(DefenseAnimation, seq.Count, std::max(1, seq.Rate));
+	}
+
 	int shapenum = Fetch_Stage();
 
 	if (Class->IsLaserFence) {
@@ -1438,7 +1446,7 @@ int BuildingClass::Shape_Number(void) const
 	}
 
 	if (Class->IsFirestormWall) {
-		return(FirestormWallFrame);
+		return(DefenseAnimation);
 	}
 
 	/*
@@ -1620,6 +1628,45 @@ bool BuildingClass::Mark(MarkType mark)
 }
 
 
+static int Laser_Duration(BuildingTypeClass const & type)
+{
+	if (!type.IsTurretAnimAVoxel || type.IsFirestormWall || stricmp(type.Name(), "NALASR")) return 0;
+	auto const & seq = type.Anims[BSTATE_CONSTRUCTION];
+	if (!type.Get_Buildup_Data() || seq.Count < 2) return 0;
+	return seq.Count * std::max(1, seq.Rate);
+}
+
+
+bool BuildingClass::Laser_Uses_Buildup(void) const
+{
+	return LaserTurret::Uses_Buildup(DefenseAnimation) && !Class->IsFirestormWall;
+}
+
+
+void BuildingClass::Laser_Turret_AI(void)
+{
+	if (Mission == MISSION_DECONSTRUCTION || Mission == MISSION_CONSTRUCTION || BState == BSTATE_CONSTRUCTION) return;
+	int duration = Laser_Duration(*Class);
+	if (!duration) return;
+
+	bool target = false;
+	if (TarCom && Is_Powered_On() && In_Range(TarCom)) {
+		auto result = BASECLASS::Can_Fire(TarCom, 0);
+		target = result == FIRE_OK || result == FIRE_REARM || result == FIRE_FACING || result == FIRE_BUSY;
+	}
+
+	int previous = DefenseAnimation;
+	DefenseAnimation = LaserTurret::Advance(previous, target, duration);
+	if (previous < 0 && DefenseAnimation == 0) {
+		PrimaryFacing.Set(Class->StartFace);
+	}
+	if (previous != DefenseAnimation && (LaserTurret::Uses_Buildup(previous) || Laser_Uses_Buildup())) {
+		IsToDisplay = true;
+		Mark(MARK_CHANGE);
+	}
+}
+
+
 /***********************************************************************************************
  * BuildingClass::AI -- Handles non-graphic AI processing for buildings.                       *
  *                                                                                             *
@@ -1692,6 +1739,9 @@ void BuildingClass::AI(void)
 	if (!IsActive) {
 		return;
 	}
+
+	// Finish rising after mission AI so the first visible frame uses the construction facing.
+	if (Class->IsTurretAnimAVoxel) Laser_Turret_AI();
 
 	/*
 	**	Building ammo is instantly reloaded.
@@ -1805,7 +1855,7 @@ void BuildingClass::AI(void)
 	Rotation_AI();
 
 	if (Class->IsFirestormWall && (Frame & 7) == 0)  {
-		int frame = FirestormWallFrame & MAX_FIRESTORM_WALL_FRAMES;
+		int frame = DefenseAnimation & MAX_FIRESTORM_WALL_FRAMES;
 		if (House->FirestormDefenseActivated) {
 			if (frame != 10 && frame != 5 && Anims[BANIM_SPECIAL_TWO] == NULL && (Scen->RandomNumber() & MAX_FIRESTORM_WALL_FRAMES) == 0) {
 				Anims[BANIM_SPECIAL_TWO] = new AnimClass(Rule->FirestormIdleAnim, PositionCoord - Coord(740,740,0), 0, 1, ShapeFlags_Type(SHAPE_WIN_REL|SHAPE_CENTER|SHAPE_TRANSLUCENT50), -10);
@@ -4500,6 +4550,7 @@ FireErrorType BuildingClass::Can_Fire(AbstractClass * target, int which) const
 	FireErrorType canfire = BASECLASS::Can_Fire(target, which);
 
 	if (canfire == FIRE_OK) {
+		if (Laser_Uses_Buildup()) return FIRE_BUSY;
 
 		/*
 		**	Double check to make sure that the facing is roughly toward
@@ -5107,7 +5158,10 @@ int BuildingClass::Do_MISSION_CONSTRUCTION(void)
 			}
 			IsToDisplay = true;
 			Status = DURING;
-			break;
+			// A covered laser needs the normal construction acknowledgements but no frame delay.
+			if (!Laser_Uses_Buildup()) break;
+			IsReadyToCommence = true;
+			[[fallthrough]];
 
 		case DURING:
 			IsToDisplay = true;
@@ -5313,10 +5367,16 @@ int BuildingClass::Do_MISSION_DECONSTRUCTION(void)
 					Sound_Effect(Rule->SellSound, PositionCoord);
 				}
 				Status = DURING;
+				int remaining = Laser_Uses_Buildup() ? Shape_Number() - Class->Anims[BSTATE_CONSTRUCTION].Start : -1;
 				Begin_Mode(BSTATE_CONSTRUCTION);
+				if (remaining >= 0) {
+					Set_Stage(Class->Anims[BSTATE_CONSTRUCTION].Count - 1 - remaining);
+					if (remaining == 0) Set_Rate(0);
+					DefenseAnimation = 0;
+				}
 				//Detach_All(true);
 				//Transmit_Message(RADIO_OVER_OUT);
-				IsReadyToCommence = false;
+				IsReadyToCommence = remaining == 0;
 
 				if (selected) {
 					Select();
@@ -6411,11 +6471,20 @@ bool BuildingClass::Enter_Idle_Mode(bool initial, bool)
 	*/
 	MissionType mission = MISSION_GUARD;
 
+	if (initial) {
+		int duration = Laser_Duration(*Class);
+		if (duration) {
+			DefenseAnimation = LaserTurret::Closed(duration);
+			PrimaryFacing.Set(Class->StartFace);
+		}
+	}
+
 	if (!initial || ScenarioInit || Debug_Map) {
 		Begin_Mode(BSTATE_IDLE);
 		mission = MISSION_GUARD;
 	} else {
 		Begin_Mode(BSTATE_CONSTRUCTION);
+		if (Laser_Uses_Buildup()) IsReadyToCommence = true;
 		mission = MISSION_CONSTRUCTION;
 	}
 	Assign_Mission(mission);
@@ -7940,7 +8009,7 @@ int BuildingClass::How_Many_Survivors(void) const
  *=============================================================================================*/
 void const * BuildingClass::Get_Image_Data(void) const
 {
-	if (BState == BSTATE_CONSTRUCTION) {
+	if (BState == BSTATE_CONSTRUCTION || Laser_Uses_Buildup()) {
 		return(Class->Get_Buildup_Data());
 	}
 	return(Class->Get_Image_Data());
@@ -9174,7 +9243,7 @@ void BuildingClass::Serialize(SaveStreamClass & stream)
 	stream.Serialize(GateTimer);
 	stream.Serialize(LightSource);
 	stream.Serialize(LaserFenceFrame);
-	stream.Serialize(FirestormWallFrame);
+	stream.Serialize(DefenseAnimation);
 	stream.Serialize(BuildingStage);
 	stream.Serialize(LastRenderRect);
 	stream.Serialize(LastRenderCoord);
@@ -9271,7 +9340,7 @@ void BuildingClass::Compute_CRC(CRCEngine & crc) const
 	crc(GateTimer.Time_Spent());
 	crc(GateTimer.Progress());
 	crc(LaserFenceFrame);
-	crc(FirestormWallFrame);
+	crc(DefenseAnimation);
 	crc(BuildingStage.Fetch_Stage());
 	crc(BuildingStage.Fetch_Rate());
 	crc(BuildingStage.Fetch_Step());
@@ -9703,8 +9772,8 @@ void BuildingClass::Update_FS_Wall_State(void)
 	}
 
 	CellClass * cellptr = &Map[Get_Coord()];
-	if (frame != (unsigned)FirestormWallFrame) {
-		FirestormWallFrame = frame;
+	if (frame != (unsigned)DefenseAnimation) {
+		DefenseAnimation = frame;
 		IsToDisplay = true;
 		cellptr->Recalc_Attributes();
 	}

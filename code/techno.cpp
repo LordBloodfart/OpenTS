@@ -5159,7 +5159,11 @@ ResultType TechnoClass::Take_Damage(int & damage, int distance, WarheadTypeClass
 	 * object armor bias, veterancy armor bonus, and type-immunity.
 	 */
 	if (!forced && damage > 0) {
-		damage = (int)(1.0 / (House->ArmorBias * ArmorBias) * (double)damage);
+		double armor = House->ArmorBias * ArmorBias;
+		if (RTTI == RTTI_BUILDING && static_cast<BuildingClass const *>(this)->Laser_Uses_Buildup()) {
+			armor *= 2.0;
+		}
+		damage = (int)(1.0 / armor * (double)damage);
 
 		if (Has_Ability(ABILITY_STRONGER)) {
 			damage = (int)(1.0 / (Rule->VeteranArmor + 1.0) * (double)damage);

@@ -250,7 +250,7 @@ BuildingTypeClass::BuildingTypeClass(char const * ininame) :
 	IsAIParallelProduction(false),
 	ExitCoordinate(0, 0, 0),
 	ExitList(NULL),
-	StartFace(DIR_N),
+	StartFace(ininame && !stricmp(ininame, "NALASR") ? DIR_E : DIR_N),
 	Power(0),
 	Drain(0),
 	Size(BSIZE_11),

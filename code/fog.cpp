@@ -179,6 +179,8 @@ FoggedObjectClass::FoggedObjectClass(BuildingClass * object, bool fade) :
 	object->IsFogged = true;
 	int shapenum = object->Shape_Number();
 
+	// Negative frame numbers preserve the buildup sheet in the last-seen image.
+	if (object->Laser_Uses_Buildup()) shapenum = -1 - shapenum;
 	DrawRecord record(object->Class, shapenum, 0, 0);
 	if (object->Class->IsLaserFence && (object->LaserFenceFrame == 12 || object->LaserFenceFrame == 8)) {
 		record.HeightAdjust = 1;
@@ -384,6 +386,10 @@ void Draw_Fogged_Objects(Rect const & rect)
 					LightConvertClass * converter = ColorSchemes[data->House->Scheme]->Converter;
 
 					if (record == 0) {
+						if (shapenum < 0 && type->Get_Buildup_Data()) {
+							shape = static_cast<ShapeSet const *>(type->Get_Buildup_Data());
+							shapenum = -1 - shapenum;
+						}
 
 						/*
 						 * Draw the building shape itself.

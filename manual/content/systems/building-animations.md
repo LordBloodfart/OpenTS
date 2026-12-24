@@ -137,6 +137,16 @@ This applies to forward loops that repeat indefinitely at a fixed rate with no r
 
 On the standard refinery (`PROC`), the second active animation (`NAREFN_B`) plays over one lower stack. The other lower stack flares on an independent timer. When a harvester begins unloading, the tall stack loops the flame and emits grey smoke through the closing animation. Each flame plays from ignition through burnout before another can start. When unloading stops, the last flame finishes and each puff finishes drifting and fading, even if another harvester docks immediately. A harvester on approach or waiting in line leaves the tall stack idle.
 
+## Retractable Nod lasers
+
+Both preplaced and newly built Nod lasers start under closed covers. Placement skips the construction animation. Each time a turret rises, its first visible facing defaults to FinalSun 64 ([`StartFacing=2`](/keys/startfacing/)), even if the map specified a different facing. It then turns freely to track targets.
+
+A Nod laser turret (`NALASR`) starts to retract after 30 game seconds (450 simulation ticks) without a valid target in range. Game speed changes how long that takes on the clock. Each turret tracks its own idle time.
+
+The turret plays its construction frames in reverse and holds the first frame as a closed cover. It still occupies its cell and can be attacked, repaired or sold. Acquiring a target reverses the movement from the current frame. The laser can fire once it has fully risen. A turret without construction art stays raised.
+
+The laser keeps its wood armor and 500 hit points. While covered, rising or lowering, it gets a 2× armor multiplier against ordinary damage. Normal armor returns as soon as the turret is fully raised, including while it waits to retract. Warhead modifiers, rounding and minimum damage still apply. Repairs and forced damage are unchanged.
+
 ## The thirteen slots
 
 The table lists each slot, the key that names its animation, and when the slot is filled. The key pages give the full timing for each kind of structure.

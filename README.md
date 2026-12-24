@@ -17,6 +17,8 @@ This unofficial fork synchronizes repeating building lights by player and buildi
 
 Nod radar dishes keep their original timing. The refinery has two lower stacks that flare independently. The main stack burns and releases smoke while a harvester unloads.
 
+Nod laser turrets start under closed covers, rise to fire and retract after 30 game seconds without a target.
+
 Build this branch using the [Windows build instructions](docs/BUILDING.md). The upstream downloads below contain the original engine. The [Light Sync branch for 0.2.0](https://github.com/LordBloodfart/OpenTS/tree/feature/building-light-sync) contains the version tested in game.
 
 ## Upstream project

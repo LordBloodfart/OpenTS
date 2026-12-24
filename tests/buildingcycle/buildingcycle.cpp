@@ -8,6 +8,7 @@
  ******************************************************************************/
 
 #include "buildingcycle.h"
+#include "laserturret.h"
 #include "refinerystacks.h"
 #include "ftimer.h"
 #include "timer.h"
@@ -153,4 +154,49 @@ TEST_CASE("A new docking preserves smoke until each puff finishes")
 		CHECK_FALSE(stacks.Emits(12));
 	}
 	CHECK(stacks.Puffs.none());
+}
+
+
+TEST_CASE("A Nod laser closes after thirty idle seconds and holds frame zero")
+{
+	using namespace LaserTurret;
+	int state = 0;
+	for (int tick = 1; tick < 450; ++tick) {
+		state = Advance(state, false, 42);
+		CHECK_FALSE(Uses_Buildup(state));
+	}
+	CHECK(Advance(state, true, 42) == 0);
+	for (int tick = 0; tick < 42; ++tick) {
+		state = Advance(state, false, 42);
+		CHECK(Uses_Buildup(state));
+		CHECK(Frame_Index(state, 21, 2) == 20 - tick / 2);
+		int reverse = Advance(state, true, 42);
+		CHECK(Frame_Index(reverse, 21, 2) == Frame_Index(state, 21, 2));
+	}
+	CHECK(Advance(state, false, 42) == state);
+	for (int tick = 0; tick < 42; ++tick) {
+		state = Advance(state, true, 42);
+		CHECK(Uses_Buildup(state));
+		CHECK(Frame_Index(state, 21, 2) == tick / 2);
+	}
+	CHECK(Advance(state, false, 42) == 0);
+	CHECK(Advance(0, false, 0) == 0);
+}
+
+
+TEST_CASE("A laser starts covered and waits for a target before rising")
+{
+	using namespace LaserTurret;
+	CHECK_FALSE(Uses_Buildup(Closed(0)));
+	int state = Closed(42);
+	for (int tick = 0; tick < 600; ++tick) {
+		CHECK(Uses_Buildup(state));
+		CHECK(Frame_Index(state, 21, 2) == 0);
+		state = Advance(state, false, 42);
+	}
+	for (int tick = 0; tick < 42; ++tick) {
+		state = Advance(state, true, 42);
+		CHECK(Frame_Index(state, 21, 2) == tick / 2);
+	}
+	CHECK_FALSE(Uses_Buildup(Advance(state, true, 42)));
 }

@@ -164,11 +164,12 @@ class BuildingClass : public TechnoClass
 		int LaserFenceFrame;
 
 		/*
-		 * This is the shape frame that a firestorm wall section displays. The low bits pick the
+		 * Nod laser turrets store their idle and retraction progress here. On a
+		 * firestorm wall this is the shape frame the section displays. The low bits pick the
 		 * artwork joining the section to its neighbors, and 32 is added while the house has its
 		 * firestorm defense switched on -- which is also what makes the wall lethal.
 		 */
-		int FirestormWallFrame;
+		int DefenseAnimation;
 
 		/*
 		 * This is a second animation stager, for sequences the building's own stager is already
@@ -409,6 +410,8 @@ class BuildingClass : public TechnoClass
 		int Set_Turret_Frame(void);
 		void Set_Turret_Index(int index);
 		int Shape_Number(void) const;
+		bool Laser_Uses_Buildup(void) const;
+		void Laser_Turret_AI(void);
 		int Power_Output(void) const;
 		int Power_Drain(void) const;
 		Cell Check_Point(CheckPointType cp) const;
